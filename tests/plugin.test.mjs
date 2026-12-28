@@ -29,9 +29,22 @@ const avatarModule = { default: React.memo(function MessagesItemChannelAvatar({ 
     return channel.type === 3 ? 'group picture ' : 'picture '
 }) }
 const originalAvatar = avatarModule.default.type
+const sizesModule = {
+    getMessagesItemChannelSizes(scale) {
+        const label = 20 * scale
+        const labelSecondary = 16 * scale
+        return Object.freeze({ label, labelSecondary, avatar: 32, padding: 16,
+            height: Math.max(32, label + labelSecondary) + 17 })
+    },
+}
+const originalSizes = sizesModule.getMessagesItemChannelSizes
 let pending
 let lazy = false
 function getModuleWithImportedPath(path, callback) {
+    if (path === 'modules/main_tabs_v2/native/tabs/messages/items/MessagesItemChannel.tsx') {
+        callback(sizesModule)
+        return () => {}
+    }
     assert.equal(path, 'modules/main_tabs_v2/native/tabs/messages/items/channel/MessagesItemChannelAvatar.tsx')
     if (lazy) pending = callback
     else callback(avatarModule)
@@ -42,7 +55,7 @@ const bundle = runInNewContext(strFromU8(files['index.js']), {
     valenced: {
         react: { React, ReactJSXRuntime: runtime, ReactNative: { ScrollView: 'scroll' } },
         components: { Page: 'page' },
-        discord: { utils: { modules: { finders: { getModuleWithImportedPath } } }, design: { Design: { TableRowGroup: 'group', TableSwitchRow: 'switch' } } },
+        discord: { utils: { modules: { finders: { getModuleWithImportedPath } } }, design: { Design: { TableRadioGroup: 'radioGroup', TableRadioRow: 'radio', TableRowGroup: 'group', TableSwitchRow: 'switch' } } },
         jsonStorage: { JsonStorageUpdateMode: { Load: 0 } },
         modules: { finders: {
             filters: { withName: name => name },
@@ -53,6 +66,11 @@ const bundle = runInNewContext(strFromU8(files['index.js']), {
             },
         } },
         patcher: {
+            after(obj, key, patch) {
+                const prev = obj[key]
+                obj[key] = (...args) => patch(prev(...args))
+                return () => { obj[key] = prev }
+            },
             instead(obj, key, patch) {
                 const prev = obj[key]
                 obj[key] = function (...args) { return patch.call(this, args, prev) }
@@ -173,9 +191,35 @@ test('settings switches update layout and request reload only after changes', ()
     assert.equal(generate(photo), photo)
     assert.equal(reloads, 11)
 })
+test('DM spacing presets preserve the avatar, both text lines and the divider', () => {
+    const page = bundle.default.SettingsComponent({ api: { jsonStorage: storage } })
+    const group = page.props.children.props.children.find(node => node.props.title === 'DM list spacing')
+    assert.equal(group.props.defaultValue, 'compact')
+    const options = group.props.children.map(option => option.props.value)
+    assert.equal(options.join(','), 'default,cozy,compact,tight')
+    for (const value of options) {
+        group.props.onChange(value)
+        assert.equal(storage.cache.dmSpacing, value)
+        const padding = { default: 16, cozy: 12, compact: 8, tight: 5 }[value]
+        for (const scale of [0.75, 1, 1.5, 2]) {
+            for (const hidden of [true, false]) {
+                storage.cache.hideDMAvatars = hidden
+                const sizes = sizesModule.getMessagesItemChannelSizes(scale)
+                assert.equal(sizes.padding, padding)
+                assert.equal(sizes.height, Math.max(32, 36 * scale) + padding + 1)
+                assert.equal(sizes.label, 20 * scale)
+                assert.equal(sizes.labelSecondary, 16 * scale)
+                assert.equal(sizes.avatar, 32)
+            }
+        }
+    }
+    delete storage.cache.dmSpacing
+    assert.equal(sizesModule.getMessagesItemChannelSizes(1).padding, 8)
+})
 test('disabling removes the patch', () => {
     cleanups.reverse().forEach(fn => fn())
     assert.equal(RowManager.prototype.generate, original)
+    assert.equal(sizesModule.getMessagesItemChannelSizes, originalSizes)
     assert.equal(generate(row), row)
 })
 

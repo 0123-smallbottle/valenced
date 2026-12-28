@@ -8,7 +8,7 @@
       "description": "Put the time and author inline with chat text to fit more messages on screen.",
       "author": "0123-smallbottle (https://github.com/0123-smallbottle \"GitHub\")",
       "channels": {
-        "latest": "1.2.1"
+        "latest": "1.3.0"
       },
       "versions": {
         "1.0.0": {
@@ -54,6 +54,19 @@
           "url": "https://raw.githubusercontent.com/0123-smallbottle/valenced/main/pool/smallbottle.compact-mode@1.2.1.zip",
           "sha256": "6d7c3b2c03964b5e3342f65039014bcc476bb756652433e4c0658797f75459f1",
           "size": 5355,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        },
+        "1.3.0": {
+          "url": "https://raw.githubusercontent.com/0123-smallbottle/valenced/main/pool/smallbottle.compact-mode@1.3.0.zip",
+          "sha256": "9ed89675d407abfae5723177cdc23cc21a5d6b4057d2bc747a12dd3cdb79c60a",
+          "size": 5650,
           "dependencies": {
             "valenced.api": {
               "version": ">=1 <2"

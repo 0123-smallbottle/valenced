@@ -14,7 +14,11 @@ export default plugin<{ jsonStorage: Settings }>({
     SettingsComponent,
     jsonStorage: { load: true, default: defaults },
     start({ cleanup, jsonStorage, plugin }) {
-        patchDMList(cleanup, () => jsonStorage.use()?.hideDMAvatars === true)
+        patchDMList(
+            cleanup,
+            () => jsonStorage.use()?.hideDMAvatars === true,
+            () => jsonStorage.cache?.dmSpacing ?? defaults.dmSpacing,
+        )
         cleanup(jsonStorage.subscribe((_, mode) => {
             if (mode !== JsonStorageUpdateMode.Load) plugin.requireReload()
         }))
