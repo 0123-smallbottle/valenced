@@ -1,3 +1,4 @@
+import { patchDMList } from './dmList'
 import { JsonStorageUpdateMode } from '@valenced/json-storage'
 import { getModules } from '@valenced/modules/finders'
 import { withName } from '@valenced/modules/finders/filters'
@@ -13,6 +14,7 @@ export default plugin<{ jsonStorage: Settings }>({
     SettingsComponent,
     jsonStorage: { load: true, default: defaults },
     start({ cleanup, jsonStorage, plugin }) {
+        if (jsonStorage.cache?.hideDMAvatars) cleanup(...patchDMList())
         cleanup(jsonStorage.subscribe((_, mode) => {
             if (mode !== JsonStorageUpdateMode.Load) plugin.requireReload()
         }))

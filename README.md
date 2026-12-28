@@ -6,6 +6,8 @@ A Discord mobile plugin that moves the timestamp and bold author name onto the f
 
 Open **Settings → Valenced → Plugins → gear → Check for updates**, apply the Compact Mode update and restart Discord. If you installed from a file, use the updated ZIP below.
 
+In version 1.2.0, open **Compact Mode → Direct messages → Hide DM profile pictures** and reload Discord. This optional switch starts off. It targets avatars in the conversation list, including group DMs. It depends on Discord’s component names, so some versions may still show pictures. Turn it off and reload to restore the default list.
+
 Open **Compact Mode** settings from the plugin list. The timestamp appears on the left. On Android it defaults to 75% size and adapts its gray to the text brightness. You can hide it, change the clock format, restore Discord’s date labels, adjust author weight, add a colon, tighten spacing, and switch compact replies and media posts on or off. Reload when prompted to redraw cached messages.
 
 ## Install
@@ -18,7 +20,7 @@ Open **Compact Mode** settings from the plugin list. The timestamp appears on th
    ```
 3. Return to **Plugins**, tap **+**, search for **Compact Mode**, install it and enable it. Reopen your channel or restart Discord to redraw existing messages.
 
-For a manual install, [download the ZIP](https://raw.githubusercontent.com/0123-smallbottle/valenced/main/pool/smallbottle.compact-mode@1.1.0.zip) without extracting it. Go to **Plugins → gear → Advanced → Install from file** and select the ZIP.
+For a manual install, [download the ZIP](https://raw.githubusercontent.com/0123-smallbottle/valenced/main/pool/smallbottle.compact-mode@1.2.0.zip) without extracting it. Go to **Plugins → gear → Advanced → Install from file** and select the ZIP.
 
 ## Compatibility
 

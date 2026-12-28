@@ -10,7 +10,8 @@
     "@types/react": "^19.3.4",
     "@valenced/plugin-cli": "github:Valenced/valenced-plugin-cli#1ba7768deb17b76d810479a1a09dacae0f64866a",
     "@valenced/types": "github:Valenced/valenced-types#2a7f544",
-    "fflate": "^0.8.3"
+    "fflate": "^0.8.3",
+    "react-dom": "19.2.3"
   },
   "trustedDependencies": ["@valenced/plugin-cli"]
 }

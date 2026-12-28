@@ -1,4 +1,6 @@
 import test from 'node:test'
+import React from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
@@ -22,10 +24,11 @@ class RowManager {
 const original = RowManager.prototype.generate
 const cleanups = []
 const jsx = (type, props) => ({ type, props })
+const runtime = { jsx, jsxs: jsx }
 const bundle = runInNewContext(strFromU8(files['index.js']), {
     plugin: p => p,
     valenced: {
-        react: { ReactJSXRuntime: { jsx, jsxs: jsx }, ReactNative: { ScrollView: 'scroll' } },
+        react: { React, ReactJSXRuntime: runtime, ReactNative: { ScrollView: 'scroll' } },
         components: { Page: 'page' },
         discord: { design: { Design: { TableRowGroup: 'group', TableSwitchRow: 'switch' } } },
         jsonStorage: { JsonStorageUpdateMode: { Load: 0 } },
@@ -38,6 +41,11 @@ const bundle = runInNewContext(strFromU8(files['index.js']), {
             },
         } },
         patcher: {
+            after(obj, key, patch) {
+                const prev = obj[key]
+                obj[key] = (...args) => patch(prev(...args))
+                return () => { obj[key] = prev }
+            },
             instead(obj, key, patch) {
                 const prev = obj[key]
                 obj[key] = function (...args) { return patch.call(this, args, prev) }
@@ -132,7 +140,10 @@ test('settings switches update layout and request reload only after changes', ()
         visit(node.props.children)
     }
     visit(bundle.default.SettingsComponent({ api: { jsonStorage: storage } }))
-    assert.equal(Object.keys(controls).length, 10)
+    assert.equal(Object.keys(controls).length, 11)
+    assert.equal(storage.cache.hideDMAvatars, false)
+    controls['Hide DM profile pictures'](true)
+    assert.equal(storage.cache.hideDMAvatars, true)
     const timed = { type: 1, message: { ...message, rawMilliseconds: new Date(2025, 0, 2, 13, 4).getTime() } }
     controls['Smaller time'](false)
     controls['Gray time'](false)
@@ -153,10 +164,33 @@ test('settings switches update layout and request reload only after changes', ()
     assert.equal(generate(row, 19), row)
     const photo = { type: 1, message: { ...message, attachments: [{}], content: [] } }
     assert.equal(generate(photo), photo)
-    assert.equal(reloads, 10)
+    assert.equal(reloads, 11)
 })
 test('disabling removes the patch', () => {
     cleanups.reverse().forEach(fn => fn())
     assert.equal(RowManager.prototype.generate, original)
     assert.equal(generate(row), row)
+})
+
+test('DM list hides only avatars, preserving names, previews, badges and other screens', () => {
+    const create = (type, props) => React.createElement(type, props)
+    runtime.jsx = runtime.jsxs = create
+    const undo = []
+    bundle.default.start({ cleanup: (...fns) => undo.push(...fns), jsonStorage: storage,
+        plugin: { requireReload() {} } })
+    function UserAvatar() { return 'picture ' }
+    function Nested() { return runtime.jsx(UserAvatar, {}) }
+    function PrivateChannel() { return [runtime.jsx(Nested, {key:'a'}), 'Lee • Hello • 2 unread'] }
+    function DMListItem() { return runtime.jsx(Nested, {}) }
+    function Profile() { return runtime.jsx(Nested, {}) }
+    function render(component, type) {
+        return renderToStaticMarkup(runtime.jsxs(component, {channel: {type}}))
+    }
+    assert.equal(render(React.memo(PrivateChannel), 1), 'Lee • Hello • 2 unread')
+    assert.equal(render(PrivateChannel, 3), 'Lee • Hello • 2 unread')
+    assert.equal(render(DMListItem, 1), '')
+    assert.equal(render(PrivateChannel, 0), 'picture Lee • Hello • 2 unread')
+    assert.equal(render(Profile, 1), 'picture ')
+    undo.reverse().forEach(fn => fn())
+    assert.equal(render(PrivateChannel, 1), 'picture Lee • Hello • 2 unread')
 })

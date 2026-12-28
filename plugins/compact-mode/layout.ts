@@ -27,6 +27,7 @@ export interface Row {
 const text = (content: string) => ({ type: 'text', content })
 
 export const defaults = {
+    hideDMAvatars: false,
     showTime: true, small: true, gray: true, clockOnly: true,
     media: true, replies: true, military: true, bold: true, colon: false, tight: false,
 }

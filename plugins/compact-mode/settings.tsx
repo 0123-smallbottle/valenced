@@ -17,6 +17,9 @@ const SettingsComponent: PluginSettingsComponent<{ jsonStorage: Settings }> = ({
     return (
         <Page>
             <ScrollView>
+                <TableRowGroup title="Direct messages">
+                    {toggle('hideDMAvatars', 'Hide DM profile pictures', 'Hide avatars in the conversation list, including group DMs. Reload to apply.')}
+                </TableRowGroup>
                 <TableRowGroup title="Timestamp">
                     {toggle('showTime', 'Show time')}
                     {settings.showTime && <>
