@@ -1,0 +1,30 @@
+{
+  "format": 1,
+  "name": "Smallbottle Plugins",
+  "description": "Compact Mode for Discord mobile.",
+  "plugins": {
+    "smallbottle.compact-mode": {
+      "name": "Compact Mode",
+      "description": "Put the time and author inline with chat text to fit more messages on screen.",
+      "author": "0123-smallbottle (https://github.com/0123-smallbottle \"GitHub\")",
+      "channels": {
+        "latest": "1.0.0"
+      },
+      "versions": {
+        "1.0.0": {
+          "url": "https://raw.githubusercontent.com/0123-smallbottle/valenced/main/pool/smallbottle.compact-mode@1.0.0.zip",
+          "sha256": "b99eb6cf63f2882b907deb40e9ddd30a46a488f3a8bf1946691214ef897a5f8f",
+          "size": 993,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        }
+      }
+    }
+  }
+}

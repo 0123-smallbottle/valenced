@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "id": "smallbottle.compact-mode",
+  "name": "Compact Mode",
+  "description": "Put the time and author inline with chat text to fit more messages on screen.",
+  "author": "0123-smallbottle (https://github.com/0123-smallbottle \"GitHub\")",
+  "version": "1.0.0",
+  "dependencies": {
+    "valenced.api": { "version": ">=1 <2" },
+    "discord": { "version": "*" }
+  },
+  "dist": { "script": "index.js" }
+}
