@@ -3,10 +3,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "valenced-plugin build && node package.mjs && valenced-plugin generate-index --dist pool --base-url https://raw.githubusercontent.com/0123-smallbottle/valenced/main/pool --out index.json",
+    "build": "sh native/build.sh && valenced-plugin build && node package.mjs && valenced-plugin generate-index --dist pool --base-url https://raw.githubusercontent.com/0123-smallbottle/valenced/main/pool --out index.json",
     "test": "node --test tests/*.test.mjs"
   },
   "devDependencies": {
+    "@types/react": "^19.3.4",
     "@valenced/plugin-cli": "github:Valenced/valenced-plugin-cli#1ba7768deb17b76d810479a1a09dacae0f64866a",
     "@valenced/types": "github:Valenced/valenced-types#2a7f544",
     "fflate": "^0.8.3"

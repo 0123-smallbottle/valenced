@@ -21,9 +21,14 @@ class RowManager {
 }
 const original = RowManager.prototype.generate
 const cleanups = []
+const jsx = (type, props) => ({ type, props })
 const bundle = runInNewContext(strFromU8(files['index.js']), {
     plugin: p => p,
     valenced: {
+        react: { ReactJSXRuntime: { jsx, jsxs: jsx }, ReactNative: { ScrollView: 'scroll' } },
+        components: { Page: 'page' },
+        discord: { design: { Design: { TableRowGroup: 'group', TableSwitchRow: 'switch' } } },
+        jsonStorage: { JsonStorageUpdateMode: { Load: 0 } },
         modules: { finders: {
             filters: { withName: name => name },
             getModules(name, callback) {
@@ -41,7 +46,16 @@ const bundle = runInNewContext(strFromU8(files['index.js']), {
         },
     },
 })
-bundle.default.start({ cleanup: fn => cleanups.push(fn) })
+let notify
+let reloads = 0
+const storage = {
+    cache: { ...bundle.default.jsonStorage.default },
+    subscribe(fn) { notify = fn; return () => {} },
+    use() { return this.cache },
+    set(values) { Object.assign(this.cache, values); notify(values, 1) },
+}
+bundle.default.start({ cleanup: fn => cleanups.push(fn), jsonStorage: storage,
+    plugin: { requireReload() { reloads++ } } })
 const manager = new RowManager()
 const generate = (row, type = 0, isFirst = true) =>
     manager.generate({ row, message: { type }, isFirst })
@@ -53,7 +67,7 @@ test('inline header preserves rich content and original data', () => {
     assert.equal(result.renderContentOnly, true)
     assert.equal(result.message.timestamp, null)
     const nodes = result.message.content
-    assert.equal(nodes[0].content.trim(), '12:34')
+    assert.equal(nodes[0].content.trim(), '\u2063\ufe0312:34\u2063')
     assert.equal(nodes[1].content[0].content, 'Lee')
     assert.equal(nodes[3], mention)
     assert.equal(generate(result), result)
@@ -66,13 +80,80 @@ test('follow-ups stay aligned without a repeated label', () => {
     assert.equal(result.message, followup)
 })
 test('special rows and incomplete data pass through', () => {
-    for (const override of [{ tagText: 'APP' }, { referencedMessage: {} },
+    for (const override of [{ tagText: 'APP' }, { executedCommand: {} },
         { content: [] }, { username: null }, { timestamp: null }, { content: 'raw' }]) {
         const item = { type: 1, message: { ...message, ...override } }
         assert.equal(generate(item), item)
     }
-    assert.equal(generate(row, 19), row)
+    assert.equal(generate(row, 7), row)
     assert.equal(generate(undefined), undefined)
+})
+test('Android plugin contains executable DEX and no compile-only API classes', () => {
+    const dex = unzipSync(files['plugin.jar'])['classes.dex']
+    const data = Buffer.from(dex)
+    assert.equal(data.toString('ascii', 0, 3), 'dex')
+    assert.ok(data.includes('Lsmallbottle/compact/CompactMode;'))
+    const classes = data.readUInt32LE(96)
+    for (let i = 0; i < classes; i++) {
+        const type = data.readUInt32LE(data.readUInt32LE(100) + i * 32)
+        const name = data.readUInt32LE(data.readUInt32LE(68) + type * 4)
+        const offset = data.readUInt32LE(data.readUInt32LE(60) + name * 4)
+        assert.ok(data.toString('utf8', offset + 1, offset + 22).startsWith('Lsmallbottle/compact/'))
+    }
+})
+test('server photos, captioned images, replies and image replies preserve their payloads', () => {
+    const attachments = [{ filename: 'photo.jpg' }]
+    const referencedMessage = { message: { username: 'Kai', content: [mention] } }
+    for (const content of [undefined, null, [], [mention]]) {
+        for (const reply of [true, false]) {
+            const item = { type: 1, message: { ...message, content, guildId: '55',
+                attachments, referencedMessage: reply ? referencedMessage : undefined } }
+            const result = generate(item, reply ? 19 : 0)
+            assert.equal(result.renderContentOnly, true)
+            assert.equal(result.message.timestamp, null)
+            assert.equal(result.message.attachments, attachments)
+            assert.equal(result.message.referencedMessage, item.message.referencedMessage)
+            assert.equal(result.message.content[1].content[0].content, 'Lee')
+            if (content?.length) assert.equal(result.message.content.at(-1), mention)
+        }
+    }
+    const quote = { type: 1, message: { ...message, referencedMessage } }
+    assert.equal(generate(quote, 19).message.referencedMessage, referencedMessage)
+    assert.equal(generate(quote, 19).renderContentOnly, true)
+})
+test('settings switches update layout and request reload only after changes', () => {
+    notify({}, 0)
+    assert.equal(reloads, 0)
+    const controls = {}
+    function visit(node) {
+        if (Array.isArray(node)) return node.forEach(visit)
+        if (!node?.props) return
+        if (node.type === 'switch') controls[node.props.label] = node.props.onValueChange
+        visit(node.props.children)
+    }
+    visit(bundle.default.SettingsComponent({ api: { jsonStorage: storage } }))
+    assert.equal(Object.keys(controls).length, 10)
+    const timed = { type: 1, message: { ...message, rawMilliseconds: new Date(2025, 0, 2, 13, 4).getTime() } }
+    controls['Smaller time'](false)
+    controls['Gray time'](false)
+    assert.equal(generate(timed).message.content[0].content.trim(), '13:04')
+    controls['24-hour clock'](false)
+    assert.equal(generate(timed).message.content[0].content.trim(), '1:04 PM')
+    controls['Time only'](false)
+    assert.equal(generate(timed).message.content[0].content.trim(), '12:34')
+    controls['Show time'](false)
+    controls['Bold author names'](false)
+    controls['Colon after author'](true)
+    controls['Tighter spacing'](true)
+    const nodes = generate(row).message.content
+    assert.equal(nodes[0].content, 'Lee')
+    assert.equal(nodes[1].content, ': ')
+    controls['Compact replies'](false)
+    controls['Compact media posts'](false)
+    assert.equal(generate(row, 19), row)
+    const photo = { type: 1, message: { ...message, attachments: [{}], content: [] } }
+    assert.equal(generate(photo), photo)
+    assert.equal(reloads, 10)
 })
 test('disabling removes the patch', () => {
     cleanups.reverse().forEach(fn => fn())
