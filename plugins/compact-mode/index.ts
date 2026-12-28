@@ -14,7 +14,7 @@ export default plugin<{ jsonStorage: Settings }>({
     SettingsComponent,
     jsonStorage: { load: true, default: defaults },
     start({ cleanup, jsonStorage, plugin }) {
-        if (jsonStorage.cache?.hideDMAvatars) cleanup(...patchDMList())
+        patchDMList(cleanup, () => jsonStorage.use()?.hideDMAvatars === true)
         cleanup(jsonStorage.subscribe((_, mode) => {
             if (mode !== JsonStorageUpdateMode.Load) plugin.requireReload()
         }))

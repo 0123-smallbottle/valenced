@@ -25,12 +25,24 @@ const original = RowManager.prototype.generate
 const cleanups = []
 const jsx = (type, props) => ({ type, props })
 const runtime = { jsx, jsxs: jsx }
+const avatarModule = { default: React.memo(function MessagesItemChannelAvatar({ channel }) {
+    return channel.type === 3 ? 'group picture ' : 'picture '
+}) }
+const originalAvatar = avatarModule.default.type
+let pending
+let lazy = false
+function getModuleWithImportedPath(path, callback) {
+    assert.equal(path, 'modules/main_tabs_v2/native/tabs/messages/items/channel/MessagesItemChannelAvatar.tsx')
+    if (lazy) pending = callback
+    else callback(avatarModule)
+    return () => { pending = undefined }
+}
 const bundle = runInNewContext(strFromU8(files['index.js']), {
     plugin: p => p,
     valenced: {
         react: { React, ReactJSXRuntime: runtime, ReactNative: { ScrollView: 'scroll' } },
         components: { Page: 'page' },
-        discord: { design: { Design: { TableRowGroup: 'group', TableSwitchRow: 'switch' } } },
+        discord: { utils: { modules: { finders: { getModuleWithImportedPath } } }, design: { Design: { TableRowGroup: 'group', TableSwitchRow: 'switch' } } },
         jsonStorage: { JsonStorageUpdateMode: { Load: 0 } },
         modules: { finders: {
             filters: { withName: name => name },
@@ -41,11 +53,6 @@ const bundle = runInNewContext(strFromU8(files['index.js']), {
             },
         } },
         patcher: {
-            after(obj, key, patch) {
-                const prev = obj[key]
-                obj[key] = (...args) => patch(prev(...args))
-                return () => { obj[key] = prev }
-            },
             instead(obj, key, patch) {
                 const prev = obj[key]
                 obj[key] = function (...args) { return patch.call(this, args, prev) }
@@ -172,25 +179,30 @@ test('disabling removes the patch', () => {
     assert.equal(generate(row), row)
 })
 
-test('DM list hides only avatars, preserving names, previews, badges and other screens', () => {
-    const create = (type, props) => React.createElement(type, props)
-    runtime.jsx = runtime.jsxs = create
-    const undo = []
-    bundle.default.start({ cleanup: (...fns) => undo.push(...fns), jsonStorage: storage,
-        plugin: { requireReload() {} } })
-    function UserAvatar() { return 'picture ' }
-    function Nested() { return runtime.jsx(UserAvatar, {}) }
-    function PrivateChannel() { return [runtime.jsx(Nested, {key:'a'}), 'Lee • Hello • 2 unread'] }
-    function DMListItem() { return runtime.jsx(Nested, {}) }
-    function Profile() { return runtime.jsx(Nested, {}) }
-    function render(component, type) {
-        return renderToStaticMarkup(runtime.jsxs(component, {channel: {type}}))
+test('Messages tab hides the shared memoized avatar for both DM types, including lazy loads', () => {
+    const h = React.createElement
+    function MessagesItemChannelBase({ channel }) {
+        return h('div', null, '2 unread • ',
+            h(avatarModule.default, { channel, hasUnreadMessages: true, muted: false }),
+            'Lee • Hello')
     }
-    assert.equal(render(React.memo(PrivateChannel), 1), 'Lee • Hello • 2 unread')
-    assert.equal(render(PrivateChannel, 3), 'Lee • Hello • 2 unread')
-    assert.equal(render(DMListItem, 1), '')
-    assert.equal(render(PrivateChannel, 0), 'picture Lee • Hello • 2 unread')
-    assert.equal(render(Profile, 1), 'picture ')
-    undo.reverse().forEach(fn => fn())
-    assert.equal(render(PrivateChannel, 1), 'picture Lee • Hello • 2 unread')
+    const render = type => renderToStaticMarkup(h(MessagesItemChannelBase, { channel: { type } }))
+    assert.equal(avatarModule.default.type, originalAvatar)
+    for (const delayed of [false, true]) {
+        const undo = []
+        lazy = delayed
+        const settings = { ...storage, cache: { hideDMAvatars: false } }
+        bundle.default.start({ cleanup: (...fns) => undo.push(...fns), jsonStorage: settings,
+            plugin: { requireReload() {} } })
+        if (delayed) pending(avatarModule)
+        assert.equal(render(1), '<div>2 unread • picture Lee • Hello</div>')
+        settings.cache.hideDMAvatars = true
+        for (const type of [1, 3]) assert.equal(render(type), '<div>2 unread • Lee • Hello</div>')
+        assert.equal(renderToStaticMarkup(h(originalAvatar, {channel: {type: 1}})), 'picture ')
+        settings.cache.hideDMAvatars = false
+        assert.equal(render(3), '<div>2 unread • group picture Lee • Hello</div>')
+        undo.reverse().forEach(fn => fn())
+        assert.equal(avatarModule.default.type, originalAvatar)
+        assert.equal(pending, undefined)
+    }
 })
